@@ -2,6 +2,7 @@ package osmshortlink
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -250,5 +251,36 @@ func TestDecodeIgnoresQuery(t *testing.T) {
 				t.Errorf("Decode(%q) = %v, %v, %v, want %v, %v, %v", code+query, lat, lon, zoom, wantLat, wantLon, wantZoom)
 			}
 		}
+	}
+}
+
+// TestDecodeRejectsOverlongCode checks that a code with more digits than the
+// format can hold returns an error instead of overflowing.
+func TestDecodeRejectsOverlongCode(t *testing.T) {
+	tests := []struct {
+		name string
+		s    string
+	}{
+		{"11 digits", "wAAAAAAAAAA"},
+		{"11 digits and a dash", "wAAAAAAAAAA-"},
+		{"22 digits", strings.Repeat("~", 22)},
+		{"400 digits", strings.Repeat("A", 400)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lat, lon, zoom, err := Decode(tt.s)
+			if err == nil {
+				t.Errorf("Decode(%q) = %v, %v, %v, want an error", tt.s, lat, lon, zoom)
+			}
+			if lat != 0 || lon != 0 || zoom != 0 {
+				t.Errorf("Decode(%q) returned %v, %v, %v next to the error, want zero values", tt.s, lat, lon, zoom)
+			}
+		})
+	}
+
+	// 10 digits is the longest code: 30 of the 32 bits of each coordinate
+	lat, lon, zoom, err := Decode("wAAAAAAAAA")
+	if err != nil || lat != 0 || lon != 0 || zoom != 22 {
+		t.Errorf("Decode() of 10 digits = %v, %v, %v, %v, want 0, 0, 22 and no error", lat, lon, zoom, err)
 	}
 }

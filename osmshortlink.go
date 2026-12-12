@@ -70,6 +70,8 @@ func Decode(s string) (float64, float64, int, error) {
 	if len(s) < 1 {
 		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q", s)
 	}
+	// each digit carries 3 bits of each 32-bit coordinate, so an 11th does not fit
+	const maxDigits = 10
 	orig := s
 	// convert old shortlink format to current one
 	s = strings.ReplaceAll(s, "@", "~")
@@ -88,6 +90,9 @@ func Decode(s string) (float64, float64, int, error) {
 		}
 		if digit < 0 {
 			break
+		}
+		if i == maxDigits {
+			return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than %d digits", orig, maxDigits)
 		}
 		// distribute 6 bits into x and y
 		x <<= 3
