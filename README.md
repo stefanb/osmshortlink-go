@@ -51,6 +51,19 @@ https://osm.org/go/0Ik3VNr8a-?m
 
 Download the pre-built binaries for your platform from [latest release](https://github.com/stefanb/osmshortlink-go/releases/latest).
 
+To verify a download, get `checksums.txt` and `checksums.txt.sigstore.json` from the same release. Check the signature of the checksums with [cosign](https://docs.sigstore.dev/cosign/system_config/installation/), then the archive against the checksums:
+
+```bash
+$ cosign verify-blob \
+    --certificate-identity-regexp '^https://github\.com/stefanb/osmshortlink-go/\.github/workflows/goreleaser\.yml@refs/tags/v' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --bundle checksums.txt.sigstore.json \
+    checksums.txt
+$ sha256sum --check --ignore-missing checksums.txt
+```
+
+Releases up to v0.0.15 do not have this signature.
+
 ##### Install using Go
 
 ````bash

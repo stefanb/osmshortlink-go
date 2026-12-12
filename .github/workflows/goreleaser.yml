@@ -1,11 +1,25 @@
-# This workflow will build the release binaries and upload them to GitHub artifacts
+# Releases a pushed version tag: builds the binaries, signs their checksums and
+# publishes the GitHub release.
+#
+#   git tag v1.2.3 && git push origin v1.2.3
+#
+# Never publish a release on the Releases page. Releases in this repository are
+# immutable, so a published one cannot receive the binaries any more, and its
+# tag name cannot be used again. Preparing a draft there is fine: see `release`
+# in .goreleaser.yaml.
+#
 # For more information see: https://goreleaser.com/ci/actions/
 
 name: goreleaser
 
 on:
-  release:
-    types: [published]
+  push:
+    # vMAJOR.MINOR.PATCH, optionally with a pre-release suffix (v1.2.3-rc.1).
+    # These are GitHub's filter patterns, not regular expressions: "+" means
+    # one or more of the preceding character, and "." is a literal dot.
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 permissions:
   contents: read
@@ -15,16 +29,13 @@ jobs:
     runs-on: ubuntu-latest
 
     permissions:
-      contents: write
-
-    outputs:
-      hashes: ${{ steps.binary.outputs.hashes }}
+      contents: write # create the release and upload the files to it
+      id-token: write # the OIDC token that cosign exchanges for a signing certificate
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # needs full git history for changelog generation
-          fetch-tags: true
+          fetch-depth: 0 # full history and all tags, to find the previous release
           persist-credentials: false
 
       - name: Set up Go
@@ -33,8 +44,11 @@ jobs:
           go-version: "stable"
           cache: false
 
-      - name: Build and publish
-        id: goreleaser
+      # the binary that `signs` in .goreleaser.yaml calls
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Build, sign and publish
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
@@ -43,61 +57,32 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate binary hashes
-        id: binary
-        env:
-          ARTIFACTS: "${{ steps.goreleaser.outputs.artifacts }}"
-        run: |
-          set -euo pipefail
-
-          checksum_file=$(echo "$ARTIFACTS" | jq -r '.[] | select (.type=="Checksum") | .path')
-          echo "hashes=$(base64 -w0 "$checksum_file")" >> "$GITHUB_OUTPUT"
-
-  binary-provenance:
+  # Checks the release the way a user would: downloads what was published,
+  # verifies the signature of the checksums against the identity of this run,
+  # and then the archives against the checksums.
+  verify:
     needs: [goreleaser]
-    permissions:
-      actions: read # To read the workflow path.
-      id-token: write # To sign the provenance.
-      contents: write # To add assets to a release.
-    # Must be referenced by a full vX.Y.Z tag, not by a commit SHA: the generator
-    # fails on any other ref, and slsa-verifier checks the builder by its tag.
-    # https://github.com/slsa-framework/slsa-github-generator/tree/v2.1.0#referencing-slsa-builders-and-generators
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
-    with:
-      base64-subjects: "${{ needs.goreleaser.outputs.hashes }}"
-      upload-assets: true # upload to a new release
-
-  verification-with-slsa-verifier:
-    needs: [goreleaser, binary-provenance]
     runs-on: ubuntu-latest
-    permissions: read-all
- 
-    steps:
-      - name: Install the verifier
-        uses: slsa-framework/slsa-verifier/actions/installer@ea584f4502babc6f60d9bc799dbbb13c1caa9ee6 # v2.7.1
 
-      - name: Download assets
+    permissions:
+      contents: read
+
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Download the release files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PROVENANCE: "${{ needs.binary-provenance.outputs.provenance-name }}"
+        run: gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify the signature of the checksums
         run: |
-          set -euo pipefail
-          gh -R "$GITHUB_REPOSITORY" release download "$GITHUB_REF_NAME" -p "*.tar.gz"
-          gh -R "$GITHUB_REPOSITORY" release download "$GITHUB_REF_NAME" -p "*.zip"
-          gh -R "$GITHUB_REPOSITORY" release download "$GITHUB_REF_NAME" -p "$PROVENANCE"
-      - name: Verify assets
-        env:
-          GORELEASER_HASHES: ${{ needs.goreleaser.outputs.hashes }}
-          PROVENANCE: "${{ needs.binary-provenance.outputs.provenance-name }}"
-        run: |
-          set -euo pipefail
-          checksums=$(echo "$GORELEASER_HASHES" | base64 -d)
-          while read -r line; do
-              # checksum lines are "<sha256>  <file>", separated by two spaces
-              fn=$(echo "$line" | awk '{print $2}')
-              echo "Verifying $fn"
-              slsa-verifier verify-artifact --provenance-path "$PROVENANCE" \
-                                            --source-uri "github.com/$GITHUB_REPOSITORY" \
-                                            --source-tag "$GITHUB_REF_NAME" \
-                                            "$fn"
-          done <<<"$checksums"
+          cosign verify-blob \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --bundle checksums.txt.sigstore.json \
+            checksums.txt
+
+      - name: Verify the archives against the checksums
+        run: sha256sum --check --strict checksums.txt
