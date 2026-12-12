@@ -110,9 +110,10 @@ func Decode(s string) (float64, float64, int, error) {
 
 	var lon = float64(x)*math.Pow(float64(2), float64(2-3*i))*90.0 - float64(180)
 	var lat = float64(y)*math.Pow(float64(2), float64(2-3*i))*45.0 - float64(90)
-	// adjust z by the dashes that follow the code
+	// adjust z by the dashes that follow the code; the OSM website accepts
+	// "=" in their place too
 	dashes := 0
-	for i+dashes < len(s) && s[i+dashes] == '-' {
+	for i+dashes < len(s) && (s[i+dashes] == '-' || s[i+dashes] == '=') {
 		dashes++
 	}
 	switch dashes {
