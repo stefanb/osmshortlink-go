@@ -62,10 +62,17 @@ func interleaveBits(x uint32, y uint32) uint64 {
 }
 
 // Decode a short string into a location and zoom.
+//
+// The string is the code of a short link, as returned by Encode. A query
+// string after the code, such as the "?m" that Create appends, is ignored.
+// Anything else that is not part of a code is an error.
 func Decode(s string) (float64, float64, int, error) {
 	if len(s) < 1 {
 		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q", s)
 	}
+	// each digit carries 3 bits of each 32-bit coordinate, so an 11th does not fit
+	const maxDigits = 10
+	orig := s
 	// convert old shortlink format to current one
 	s = strings.ReplaceAll(s, "@", "~")
 	var i int
@@ -84,8 +91,8 @@ func Decode(s string) (float64, float64, int, error) {
 		if digit < 0 {
 			break
 		}
-		if digit < 0 {
-			break
+		if i == maxDigits {
+			return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than %d digits", orig, maxDigits)
 		}
 		// distribute 6 bits into x and y
 		x <<= 3
@@ -97,15 +104,33 @@ func Decode(s string) (float64, float64, int, error) {
 		}
 		z += 3
 	}
+	if i == 0 {
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: no code at the start", orig)
+	}
 
 	var lon = float64(x)*math.Pow(float64(2), float64(2-3*i))*90.0 - float64(180)
 	var lat = float64(y)*math.Pow(float64(2), float64(2-3*i))*45.0 - float64(90)
-	// adjust z
-	if i < len(s) && s[i] == '-' {
+	// adjust z by the dashes that follow the code; the OSM website accepts
+	// "=" in their place too
+	dashes := 0
+	for i+dashes < len(s) && (s[i+dashes] == '-' || s[i+dashes] == '=') {
+		dashes++
+	}
+	switch dashes {
+	case 0:
+	case 1:
 		z -= 2
-		if i+1 < len(s) && s[i+1] == '-' {
-			z++
-		}
+	case 2:
+		z--
+	default:
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than two dashes after the code", orig)
+	}
+	// only a query string may follow
+	if rest := s[i+dashes:]; rest != "" && rest[0] != '?' {
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: unexpected %q after the code", orig, rest)
+	}
+	if z < 0 {
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: zoom %d is negative", orig, z)
 	}
 	// return new GeoParsedPoint(lat, lon, z);
 	return lat, lon, z, nil
