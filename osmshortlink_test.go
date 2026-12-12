@@ -73,10 +73,15 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 	f.Add(float64(0), float64(-180), 15)
 	f.Add(float64(0), float64(180), 15)
 	f.Add(float64(46.05141922831535), float64(14.506048858165741), 19)
+	f.Add(float64(46.05141922831535), float64(14.506048858165741), 20)
+	f.Add(math.Nextafter(90, 0), float64(0), 15)
+	f.Add(float64(0), math.Nextafter(180, 0), 15)
+	f.Add(math.NaN(), float64(0), 15)
+	f.Add(float64(0), math.NaN(), 15)
 
 	f.Fuzz(func(t *testing.T, origLat, origLon float64, origZoom int) {
 		enc, encErr := Encode(origLat, origLon, origZoom)
-		if origLat >= 90 || origLat < -90 || origLon >= 180 || origLon < -180 || origZoom > 20 || origZoom < 0 {
+		if math.IsNaN(origLat) || math.IsNaN(origLon) || origLat >= 90 || origLat < -90 || origLon >= 180 || origLon < -180 || origZoom > 20 || origZoom < 0 {
 			if encErr == nil {
 				t.Error("missing an encode error")
 			}
@@ -109,12 +114,15 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 				t.Errorf("Zoom before: %d, after: %d, encoded: %q", origZoom, decZoom, enc)
 			}
 
-			tolerance := 0.8 // TODO: adjust it by zoom
-			if math.Abs(origLat-decLat) > tolerance {
-				t.Errorf("Lat before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLat, decLat, math.Abs(origLat-decLat), decZoom, tolerance, enc)
+			// Decode returns the south-west corner of the cell, which has
+			// to contain the original position
+			const epsilon = 1e-9 // allows for floating point rounding
+			cellLon, cellLat := cellSize(origZoom)
+			if d := origLat - decLat; d < -epsilon || d >= cellLat+epsilon {
+				t.Errorf("Lat before: %v, after: %v, delta %v, zoom %d, cell size %v, encoded: %q", origLat, decLat, d, decZoom, cellLat, enc)
 			}
-			if math.Abs(origLon-decLon) > tolerance {
-				t.Errorf("Lon before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLon, decLon, math.Abs(origLon-decLon), decZoom, tolerance, enc)
+			if d := origLon - decLon; d < -epsilon || d >= cellLon+epsilon {
+				t.Errorf("Lon before: %v, after: %v, delta %v, zoom %d, cell size %v, encoded: %q", origLon, decLon, d, decZoom, cellLon, enc)
 			}
 		}
 
