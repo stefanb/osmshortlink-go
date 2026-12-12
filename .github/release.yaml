@@ -1,0 +1,18 @@
+# Groups pull requests in GitHub's automatically generated release notes:
+# breaking changes first, then all other changes, then dependency updates.
+# https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes#configuring-automatically-generated-release-notes
+changelog:
+  categories:
+    # pull requests with the "breaking-change" label
+    - title: Breaking changes
+      labels:
+        - breaking-change
+    - title: Changes
+      labels:
+        - "*"
+      exclude:
+        labels:
+          - dependencies
+    - title: Dependency updates
+      labels:
+        - dependencies

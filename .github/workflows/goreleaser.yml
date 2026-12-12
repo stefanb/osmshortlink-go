@@ -59,7 +59,10 @@ jobs:
       actions: read # To read the workflow path.
       id-token: write # To sign the provenance.
       contents: write # To add assets to a release.
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@f7dd8c54c2067bafc12ca7a55595d5ee9b75204a # v2.1.0
+    # Must be referenced by a full vX.Y.Z tag, not by a commit SHA: the generator
+    # fails on any other ref, and slsa-verifier checks the builder by its tag.
+    # https://github.com/slsa-framework/slsa-github-generator/tree/v2.1.0#referencing-slsa-builders-and-generators
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
     with:
       base64-subjects: "${{ needs.goreleaser.outputs.hashes }}"
       upload-assets: true # upload to a new release
@@ -90,7 +93,8 @@ jobs:
           set -euo pipefail
           checksums=$(echo "$GORELEASER_HASHES" | base64 -d)
           while read -r line; do
-              fn=$(echo "$line" | cut -d ' ' -f2)
+              # checksum lines are "<sha256>  <file>", separated by two spaces
+              fn=$(echo "$line" | awk '{print $2}')
               echo "Verifying $fn"
               slsa-verifier verify-artifact --provenance-path "$PROVENANCE" \
                                             --source-uri "github.com/$GITHUB_REPOSITORY" \

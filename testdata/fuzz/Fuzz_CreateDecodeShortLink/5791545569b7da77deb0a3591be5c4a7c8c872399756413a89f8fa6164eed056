@@ -1,4 +1,4 @@
 go test fuzz v1
-float32(90)
-float32(37)
+float64(90)
+float64(37)
 int(8)
