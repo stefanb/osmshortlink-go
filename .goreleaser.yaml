@@ -34,12 +34,10 @@ checksum:
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 changelog:
-  sort: asc
-  filters:
-    exclude:
-      # with or without a scope, e.g. "docs:" and "docs(readme):"
-      - '^docs(\(.+\))?:'
-      - '^test(\(.+\))?:'
+  # Take the release notes from GitHub's generator, which groups pull requests
+  # as configured in .github/release.yaml. They are used only for a release
+  # that has no description yet: an existing description is kept.
+  use: github-native
 
 # The lines beneath this are called `modelines`. See `:help modeline`
 # Feel free to remove those if you don't want/use them.
