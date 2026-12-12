@@ -81,7 +81,7 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, origLat, origLon float64, origZoom int) {
 		enc, encErr := Encode(origLat, origLon, origZoom)
-		if math.IsNaN(origLat) || math.IsNaN(origLon) || origLat >= 90 || origLat < -90 || origLon >= 180 || origLon < -180 || origZoom > 20 || origZoom < 0 {
+		if math.IsNaN(origLat) || math.IsNaN(origLon) || origLat > 90 || origLat < -90 || origLon > 180 || origLon < -180 || origZoom > 20 || origZoom < 0 {
 			if encErr == nil {
 				t.Error("missing an encode error")
 			}
@@ -89,6 +89,9 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 				t.Errorf("expected empty result, got %q", enc)
 			}
 			// return
+		} else if encErr != nil {
+			// every valid position and zoom has to encode
+			t.Errorf("unexpected encode error for valid input: %v", encErr)
 		}
 
 		decLat, decLon, decZoom, decErr := Decode(enc)
@@ -121,7 +124,12 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 			if d := origLat - decLat; d < -epsilon || d >= cellLat+epsilon {
 				t.Errorf("Lat before: %v, after: %v, delta %v, zoom %d, cell size %v, encoded: %q", origLat, decLat, d, decZoom, cellLat, enc)
 			}
-			if d := origLon - decLon; d < -epsilon || d >= cellLon+epsilon {
+			// longitude 180 is encoded as -180, the same meridian
+			wantLon := origLon
+			if wantLon == 180 {
+				wantLon = -180
+			}
+			if d := wantLon - decLon; d < -epsilon || d >= cellLon+epsilon {
 				t.Errorf("Lon before: %v, after: %v, delta %v, zoom %d, cell size %v, encoded: %q", origLon, decLon, d, decZoom, cellLon, enc)
 			}
 		}
@@ -192,6 +200,8 @@ func Test_EncodePrecision(t *testing.T) {
 		{"just below the antimeridian", 10, math.Nextafter(180, 0)},
 		{"north-east corner", math.Nextafter(90, 0), math.Nextafter(180, 0)},
 		{"south-west corner", -90, -180},
+		// latitude 90 lies on the upper edge of the northernmost cell
+		{"north pole", 90, 10},
 	}
 	const epsilon = 1e-9 // allows for floating point rounding
 	for _, p := range positions {
@@ -217,6 +227,49 @@ func Test_EncodePrecision(t *testing.T) {
 				t.Errorf("%s zoom %d: longitude %v is not in the cell of %q, which starts at %v and spans %v", p.name, zoom, p.longitude, enc, decLon, cellLon)
 			}
 		}
+	}
+}
+
+// Test_EncodeUpperBounds checks that latitude 90 and longitude 180, the upper
+// bounds of valid coordinates, are accepted: latitude 90 is encoded in the
+// northernmost cell and longitude 180 as -180, the same meridian. Anything
+// beyond the bounds is still an error.
+func Test_EncodeUpperBounds(t *testing.T) {
+	for zoom := 0; zoom <= 20; zoom++ {
+		got, err := Encode(90, 10, zoom)
+		want, _ := Encode(math.Nextafter(90, 0), 10, zoom)
+		if err != nil || got != want {
+			t.Errorf("zoom %d: Encode(90, 10) = %q, %v, want %q, the northernmost cell", zoom, got, err, want)
+		}
+
+		got, err = Encode(46, 180, zoom)
+		want, _ = Encode(46, -180, zoom)
+		if err != nil || got != want {
+			t.Errorf("zoom %d: Encode(46, 180) = %q, %v, want %q, as for longitude -180", zoom, got, err, want)
+		}
+	}
+
+	// both at once: the last latitude cell and the first longitude cell
+	if got, err := Create(90, 180, 15); err != nil || got != "https://osm.org/go/VVVVVVVV--?m" {
+		t.Errorf("Create(90, 180, 15) = %q, %v, want %q", got, err, "https://osm.org/go/VVVVVVVV--?m")
+	}
+
+	outside := []struct {
+		name      string
+		latitude  float64
+		longitude float64
+	}{
+		{"latitude above 90", math.Nextafter(90, 91), 10},
+		{"latitude below -90", math.Nextafter(-90, -91), 10},
+		{"longitude above 180", 46, math.Nextafter(180, 181)},
+		{"longitude below -180", 46, math.Nextafter(-180, -181)},
+	}
+	for _, tt := range outside {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := Encode(tt.latitude, tt.longitude, 15); err == nil || got != "" {
+				t.Errorf("Encode(%v, %v) = %q, %v, want an error and no result", tt.latitude, tt.longitude, got, err)
+			}
+		})
 	}
 }
 
