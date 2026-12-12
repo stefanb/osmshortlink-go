@@ -16,7 +16,9 @@ const (
 // in Table 1 of RFC 2045.
 var intToBase64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~"
 
-// Create a short link to OSM map with marker at he given position and zoom
+// Create a short link to OSM map with marker at the given position and zoom.
+//
+// It accepts the same values as Encode and returns an error for any other.
 func Create(latitude float64, longitude float64, zoom int) (string, error) {
 	s, err := Encode(latitude, longitude, zoom)
 	if err != nil {
@@ -26,6 +28,14 @@ func Create(latitude float64, longitude float64, zoom int) (string, error) {
 }
 
 // Encode a location and zoom, return a short string representing it.
+//
+// Latitude has to be from -90 to 90, longitude from -180 to 180 and zoom
+// from 0 to 20, all inclusive. An error is returned for any other value,
+// including NaN.
+//
+// The result identifies a cell of the map, smaller at higher zoom, and not
+// the exact position. Latitude 90 is encoded as the northernmost cell, and
+// longitude 180 as -180, which is the same meridian.
 func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	if zoom < 0 || zoom > 20 {
 		return "", fmt.Errorf("invalid zoom %d", zoom)
