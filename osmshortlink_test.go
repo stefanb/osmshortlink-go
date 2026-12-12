@@ -284,3 +284,33 @@ func TestDecodeRejectsOverlongCode(t *testing.T) {
 		t.Errorf("Decode() of 10 digits = %v, %v, %v, %v, want 0, 0, 22 and no error", lat, lon, zoom, err)
 	}
 }
+
+// TestDecodeEqualsSuffix checks that "=" after the code adjusts the zoom the
+// same way as "-": the OSM website accepts both.
+func TestDecodeEqualsSuffix(t *testing.T) {
+	tests := []struct {
+		s    string
+		same string
+	}{
+		{"0Ik3VNr_A=", "0Ik3VNr_A-"},
+		{"wAA==", "wAA--"},
+		{"wAA-=", "wAA--"},
+		{"wAA=-", "wAA--"},
+		{"TelHTB==?m", "TelHTB--"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.s, func(t *testing.T) {
+			wantLat, wantLon, wantZoom, err := Decode(tt.same)
+			if err != nil {
+				t.Fatalf("Decode(%q) error: %v", tt.same, err)
+			}
+			lat, lon, zoom, err := Decode(tt.s)
+			if err != nil {
+				t.Errorf("Decode(%q) error: %v", tt.s, err)
+			}
+			if lat != wantLat || lon != wantLon || zoom != wantZoom {
+				t.Errorf("Decode(%q) = %v, %v, %v, want %v, %v, %v as for %q", tt.s, lat, lon, zoom, wantLat, wantLon, wantZoom, tt.same)
+			}
+		})
+	}
+}
