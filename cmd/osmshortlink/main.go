@@ -14,13 +14,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	lat, err := strconv.ParseFloat(os.Args[1], 32)
+	lat, err := strconv.ParseFloat(os.Args[1], 64)
 	if err != nil {
 		fmt.Printf("Invalid latitude %q: %s\n", os.Args[1], err.Error())
 		os.Exit(1)
 	}
 
-	lon, err := strconv.ParseFloat(os.Args[2], 32)
+	lon, err := strconv.ParseFloat(os.Args[2], 64)
 	if err != nil {
 		fmt.Printf("Invalid longitude %q: %s\n", os.Args[2], err.Error())
 		os.Exit(1)
@@ -32,7 +32,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	shortlink, err := osmshortlink.Create(float32(lat), float32(lon), int(zoom))
+	shortlink, err := osmshortlink.Create(lat, lon, int(zoom))
 	if err != nil {
 		fmt.Println("Error generating short link:", err.Error())
 		os.Exit(1)

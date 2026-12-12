@@ -17,7 +17,7 @@ const (
 var intToBase64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_~"
 
 // Create a short link to OSM map with marker at he given position and zoom
-func Create(latitude float32, longitude float32, zoom int) (string, error) {
+func Create(latitude float64, longitude float64, zoom int) (string, error) {
 	s, err := Encode(latitude, longitude, zoom)
 	if err != nil {
 		return "", err
@@ -26,7 +26,7 @@ func Create(latitude float32, longitude float32, zoom int) (string, error) {
 }
 
 // Encode a location and zoom, return a short string representing it.
-func Encode(latitude float32, longitude float32, zoom int) (string, error) {
+func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	if zoom < 0 || zoom > 20 {
 		return "", fmt.Errorf("invalid zoom %d", zoom)
 	}
