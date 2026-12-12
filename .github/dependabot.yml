@@ -18,3 +18,14 @@ updates:
       interval: "yearly"
     cooldown:
       default-days: 7
+    # Actions that depend on each other are updated in one pull request.
+    groups:
+      # init, analyze and upload-sarif: the steps of one job have to be on
+      # the same version, so a bump of only one of them fails
+      codeql:
+        patterns:
+          - "github/codeql-action*"
+      # the provenance generator and the verifier that checks its output
+      slsa:
+        patterns:
+          - "slsa-framework/*"
