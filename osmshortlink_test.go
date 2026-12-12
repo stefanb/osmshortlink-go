@@ -179,6 +179,11 @@ func Test_EncodePrecision(t *testing.T) {
 		{"Nevada", 40.59, -115.213},
 		{"Sydney", -33.85678, 151.21529},
 		{"Ushuaia", -54.80191, -68.30295},
+		// the largest values below the upper bounds must stay in the last cell
+		{"just below the north pole", math.Nextafter(90, 0), 10},
+		{"just below the antimeridian", 10, math.Nextafter(180, 0)},
+		{"north-east corner", math.Nextafter(90, 0), math.Nextafter(180, 0)},
+		{"south-west corner", -90, -180},
 	}
 	const epsilon = 1e-9 // allows for floating point rounding
 	for _, p := range positions {

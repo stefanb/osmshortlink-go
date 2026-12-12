@@ -36,8 +36,8 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	if longitude < -180 || longitude >= 180 {
 		return "", fmt.Errorf("invalid longitude %v", longitude)
 	}
-	lat := uint32((latitude + 90) / 180 * (1 << 32))
-	lon := uint32((longitude + 180) / 360 * (1 << 32))
+	lat := toUint32((latitude + 90) / 180 * (1 << 32))
+	lon := toUint32((longitude + 180) / 360 * (1 << 32))
 
 	code := interleaveBits(lon, lat)
 	var str strings.Builder
@@ -49,6 +49,17 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	}
 
 	return str.String(), nil
+}
+
+// toUint32 converts a scaled coordinate to an integer. The largest
+// coordinates below the upper bound round up to exactly 2^32 when scaled,
+// which does not fit: keep them in the last cell instead of wrapping around
+// to the first one.
+func toUint32(scaled float64) uint32 {
+	if scaled >= 1<<32 {
+		return math.MaxUint32
+	}
+	return uint32(scaled)
 }
 
 // interleaveBits combines two 32-bit integers into a 64-bit integer
