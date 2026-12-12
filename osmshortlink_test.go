@@ -93,14 +93,14 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 
 		if encErr == nil && decErr != nil {
 			t.Errorf("decode error: %v", decErr)
-			if decZoom != 0 {
-				t.Errorf("Zoom decode with error shoould be 0, got after: %d, encoded: %q", decZoom, enc)
+			if decLat != 0 {
+				t.Errorf("Lat decode with error should be 0, got after: %f, encoded: %q", decLat, enc)
+			}
+			if decLon != 0 {
+				t.Errorf("Lon decode with error should be 0, got after: %f, encoded: %q", decLon, enc)
 			}
 			if decZoom != 0 {
-				t.Errorf("Zoom decode with error shoould be 0, got after: %d, encoded: %q", decZoom, enc)
-			}
-			if decZoom != 0 {
-				t.Errorf("Zoom decode with error shoould be 0, got after: %d, encoded: %q", decZoom, enc)
+				t.Errorf("Zoom decode with error should be 0, got after: %d, encoded: %q", decZoom, enc)
 			}
 		}
 
