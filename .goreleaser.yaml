@@ -2,14 +2,13 @@
 version: 2
 before:
   hooks:
-    # You may remove this if you don't use go modules.
-    - go mod tidy
-    # you may remove this if you don't need go generate
-    - go generate ./...
     - go test ./...
 builds:
   - env:
       - CGO_ENABLED=0
+    # keep the build machine's directories out of the binaries
+    flags:
+      - -trimpath
     goos:
       - linux
       - windows
