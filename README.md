@@ -27,7 +27,7 @@ func main() {
 }
 ```
 
-Prints: [`https://osm.org/go/0Ik3VNr_A-?m`](https://osm.org/go/0Ik3VNr_A-?m)
+Prints: [`https://osm.org/go/0Ik3VNr8a-?m`](https://osm.org/go/0Ik3VNr8a-?m)
 
 [Try it in Go playground](https://go.dev/play/p/mObcbRyGU9E)
 
@@ -42,7 +42,7 @@ For example:
 
 ```bash
 $ osmshortlink 46.05141 14.50604 17
-https://osm.org/go/0Ik3VNr_A-?m
+https://osm.org/go/0Ik3VNr8a-?m
 ```
 
 #### Installation
@@ -56,14 +56,14 @@ Download the pre-built binaries for your platform from [latest release](https://
 ````bash
 $ go install github.com/stefanb/osmshortlink-go/cmd/osmshortlink@latest
 $ osmshortlink 46.05141 14.50604 17
-https://osm.org/go/0Ik3VNr_A-?m
+https://osm.org/go/0Ik3VNr8a-?m
 ````
 
 #### Run using Go without installing
 
 ````bash
 $ go run github.com/stefanb/osmshortlink-go/cmd/osmshortlink@latest 46.05141 14.50604 17
-https://osm.org/go/0Ik3VNr_A-?m
+https://osm.org/go/0Ik3VNr8a-?m
 ````
 
 ## Development

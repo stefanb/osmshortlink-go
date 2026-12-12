@@ -8,8 +8,8 @@ import (
 
 func Test_CreateOSMShortLinkFull(t *testing.T) {
 	type args struct {
-		latitude  float32
-		longitude float32
+		latitude  float64
+		longitude float64
 		zoom      int
 	}
 	tests := []struct {
@@ -66,15 +66,15 @@ func Test_interleaveBits(t *testing.T) {
 }
 
 func Fuzz_CreateDecodeShortLink(f *testing.F) {
-	f.Add(float32(0), float32(0), 0)
-	f.Add(float32(0), float32(0), 1)
-	f.Add(float32(-90), float32(0), 15)
-	f.Add(float32(90), float32(0), 15)
-	f.Add(float32(0), float32(-180), 15)
-	f.Add(float32(0), float32(180), 15)
-	f.Add(float32(46.05141922831535), float32(14.506048858165741), 19)
+	f.Add(float64(0), float64(0), 0)
+	f.Add(float64(0), float64(0), 1)
+	f.Add(float64(-90), float64(0), 15)
+	f.Add(float64(90), float64(0), 15)
+	f.Add(float64(0), float64(-180), 15)
+	f.Add(float64(0), float64(180), 15)
+	f.Add(float64(46.05141922831535), float64(14.506048858165741), 19)
 
-	f.Fuzz(func(t *testing.T, origLat, origLon float32, origZoom int) {
+	f.Fuzz(func(t *testing.T, origLat, origLon float64, origZoom int) {
 		enc, encErr := Encode(origLat, origLon, origZoom)
 		if origLat >= 90 || origLat < -90 || origLon >= 180 || origLon < -180 || origZoom > 20 || origZoom < 0 {
 			if encErr == nil {
@@ -110,11 +110,11 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 			}
 
 			tolerance := 0.8 // TODO: adjust it by zoom
-			if math.Abs(float64(origLat)-decLat) > tolerance {
-				t.Errorf("Lat before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLat, decLat, math.Abs(float64(origLat)-decLat), decZoom, tolerance, enc)
+			if math.Abs(origLat-decLat) > tolerance {
+				t.Errorf("Lat before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLat, decLat, math.Abs(origLat-decLat), decZoom, tolerance, enc)
 			}
-			if math.Abs(float64(origLon)-decLon) > tolerance {
-				t.Errorf("Lon before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLon, decLon, math.Abs(float64(origLon)-decLon), decZoom, tolerance, enc)
+			if math.Abs(origLon-decLon) > tolerance {
+				t.Errorf("Lon before: %f, after: %f, delta %f, zoom %d, tolerance %f, encoded: %q", origLon, decLon, math.Abs(origLon-decLon), decZoom, tolerance, enc)
 			}
 		}
 
@@ -124,8 +124,8 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 
 func Test_CreateOSMShortLinkString(t *testing.T) {
 	type args struct {
-		latitude  float32
-		longitude float32
+		latitude  float64
+		longitude float64
 		zoom      int
 	}
 	tests := []struct {
@@ -137,12 +137,12 @@ func Test_CreateOSMShortLinkString(t *testing.T) {
 		{"null island", args{0, 0, 1}, "wAA"},        // http://www.salesianer.de/util/osmshortlinks.php
 		{"null island", args{0, 0, 19}, "wAAAAAAAA"}, // http://www.salesianer.de/util/osmshortlinks.php
 		// {"OsmAnd 1", args{51.51829, 0.07347, 16}, "0EEQsyfu"},   // https://github.com/osmandapp/OsmAnd/blob/485ac3690ce832fdd8ff96d303861162cb101570/OsmAnd-java/src/main/java/net/osmand/util/MapUtils.java#L395
-		// {"OsmAnd 2", args{52.30103, 4.862927, 18}, "0E4_JiVhs"}, // https://github.com/osmandapp/OsmAnd/blob/485ac3690ce832fdd8ff96d303861162cb101570/OsmAnd-java/src/main/java/net/osmand/util/MapUtils.java#L396
+		{"OsmAnd 2", args{52.30103, 4.862927, 18}, "0E4_JiVhs--"}, // https://github.com/osmandapp/OsmAnd/blob/485ac3690ce832fdd8ff96d303861162cb101570/OsmAnd-java/src/main/java/net/osmand/util/MapUtils.java#L396 (which omits the "--" suffix)
 		{"OsmAnd 3", args{40.59, -115.213, 9}, "TelHTB--"},        // https://github.com/osmandapp/OsmAnd/blob/485ac3690ce832fdd8ff96d303861162cb101570/OsmAnd-java/src/main/java/net/osmand/util/MapUtils.java#L397
 		{"Elixir 1", args{51.5110, 0.0550, 9}, "0EEQjE--"},        // https://hex.pm/packages/osm_shortlink
 		{"Slovenia rough ints", args{46, 14, 9}, "0IO_cI--"},      // http://www.salesianer.de/util/osmshortlinks.php
 		{"Slovenia rough float", args{46.0, 14.0, 9}, "0IO_cI--"}, // http://www.salesianer.de/util/osmshortlinks.php
-		// {"Trg republike", args{46.05, 14.5, 14}, "http://osm.org/go/0Ik1~phl-"},                              // http://www.salesianer.de/util/osmshortlinks.php
+		{"Trg republike", args{46.05, 14.5, 14}, "0Ik1~phl-"},     // http://www.salesianer.de/util/osmshortlinks.php
 		// {"Prešernov trg", args{46.05141922831535, 14.506048858165741, 19}, "0Ik3VNupR"}, // http://www.salesianer.de/util/osmshortlinks.php
 	}
 	for _, tt := range tests {
@@ -154,6 +154,56 @@ func Test_CreateOSMShortLinkString(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// cellSize returns the extent, in degrees of longitude and latitude, of the
+// cell that a short link for the given zoom identifies.
+func cellSize(zoom int) (lon float64, lat float64) {
+	digits := math.Ceil(float64(zoom+8) / 3)
+	lon = 360 / math.Pow(2, 3*digits)
+	return lon, lon / 2
+}
+
+// Test_EncodePrecision checks that the encoded cell contains the given
+// position at every zoom: Decode returns the south-west corner of the cell.
+func Test_EncodePrecision(t *testing.T) {
+	positions := []struct {
+		name      string
+		latitude  float64
+		longitude float64
+	}{
+		{"Ljubljana", 46.05141, 14.50604},
+		{"London", 51.51829, 0.07347},
+		{"Amsterdam", 52.30103, 4.862927},
+		{"Nevada", 40.59, -115.213},
+		{"Sydney", -33.85678, 151.21529},
+		{"Ushuaia", -54.80191, -68.30295},
+	}
+	const epsilon = 1e-9 // allows for floating point rounding
+	for _, p := range positions {
+		for zoom := 0; zoom <= 20; zoom++ {
+			enc, err := Encode(p.latitude, p.longitude, zoom)
+			if err != nil {
+				t.Errorf("%s zoom %d: Encode() error: %v", p.name, zoom, err)
+				continue
+			}
+			decLat, decLon, decZoom, err := Decode(enc)
+			if err != nil {
+				t.Errorf("%s zoom %d: Decode(%q) error: %v", p.name, zoom, enc, err)
+				continue
+			}
+			if decZoom != zoom {
+				t.Errorf("%s zoom %d: Decode(%q) zoom = %d", p.name, zoom, enc, decZoom)
+			}
+			cellLon, cellLat := cellSize(zoom)
+			if d := p.latitude - decLat; d < -epsilon || d >= cellLat+epsilon {
+				t.Errorf("%s zoom %d: latitude %v is not in the cell of %q, which starts at %v and spans %v", p.name, zoom, p.latitude, enc, decLat, cellLat)
+			}
+			if d := p.longitude - decLon; d < -epsilon || d >= cellLon+epsilon {
+				t.Errorf("%s zoom %d: longitude %v is not in the cell of %q, which starts at %v and spans %v", p.name, zoom, p.longitude, enc, decLon, cellLon)
+			}
+		}
 	}
 }
 
