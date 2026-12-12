@@ -199,3 +199,56 @@ func TestDecodeShortLinkString(t *testing.T) {
 		})
 	}
 }
+
+// TestDecodeRejectsMalformedInput checks that a string which is not a short
+// link code returns an error and zero values instead of a made-up position.
+func TestDecodeRejectsMalformedInput(t *testing.T) {
+	tests := []struct {
+		name string
+		s    string
+	}{
+		{"empty", ""},
+		{"full URL", "https://osm.org/go/0Ik3VNr_A-?m"},
+		{"query without a code", "?m"},
+		{"no code", "!!!"},
+		{"only dashes", "--"},
+		{"leading space", " 0Ik3VNr_A-"},
+		{"trailing space", "0Ik3VNr_A- "},
+		{"percent-encoded digit", "0Ik3VNr_A%7E"},
+		{"text after the dashes", "0Ik3VNr_A-x"},
+		{"three dashes", "wAA---"},
+		{"negative zoom, two digits", "wA"},
+		{"negative zoom, three digits and a dash", "wAA-"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lat, lon, zoom, err := Decode(tt.s)
+			if err == nil {
+				t.Errorf("Decode(%q) = %v, %v, %v, want an error", tt.s, lat, lon, zoom)
+			}
+			if lat != 0 || lon != 0 || zoom != 0 {
+				t.Errorf("Decode(%q) returned %v, %v, %v next to the error, want zero values", tt.s, lat, lon, zoom)
+			}
+		})
+	}
+}
+
+// TestDecodeIgnoresQuery checks that a query string after the code, such as
+// the "?m" that Create appends, does not change the result.
+func TestDecodeIgnoresQuery(t *testing.T) {
+	for _, code := range []string{"wAA", "wAA--", "0Ik3VNr_A-", "TelHTB--"} {
+		for _, query := range []string{"?m", "?m=&layers=N", "?"} {
+			wantLat, wantLon, wantZoom, err := Decode(code)
+			if err != nil {
+				t.Fatalf("Decode(%q) error: %v", code, err)
+			}
+			lat, lon, zoom, err := Decode(code + query)
+			if err != nil {
+				t.Errorf("Decode(%q) error: %v", code+query, err)
+			}
+			if lat != wantLat || lon != wantLon || zoom != wantZoom {
+				t.Errorf("Decode(%q) = %v, %v, %v, want %v, %v, %v", code+query, lat, lon, zoom, wantLat, wantLon, wantZoom)
+			}
+		}
+	}
+}
