@@ -38,8 +38,9 @@ changelog:
   sort: asc
   filters:
     exclude:
-      - '^docs:'
-      - '^test:'
+      # with or without a scope, e.g. "docs:" and "docs(readme):"
+      - '^docs(\(.+\))?:'
+      - '^test(\(.+\))?:'
 
 # The lines beneath this are called `modelines`. See `:help modeline`
 # Feel free to remove those if you don't want/use them.
