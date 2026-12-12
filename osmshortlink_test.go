@@ -212,6 +212,35 @@ func Test_EncodePrecision(t *testing.T) {
 	}
 }
 
+// Test_EncodeRejectsNonFinite checks that NaN and infinite coordinates return
+// an error instead of a link.
+func Test_EncodeRejectsNonFinite(t *testing.T) {
+	nan, inf := math.NaN(), math.Inf(1)
+	tests := []struct {
+		name      string
+		latitude  float64
+		longitude float64
+	}{
+		{"NaN latitude", nan, 14},
+		{"NaN longitude", 46, nan},
+		{"NaN latitude and longitude", nan, nan},
+		{"+Inf latitude", inf, 14},
+		{"-Inf latitude", -inf, 14},
+		{"+Inf longitude", 46, inf},
+		{"-Inf longitude", 46, -inf},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got, err := Encode(tt.latitude, tt.longitude, 5); err == nil || got != "" {
+				t.Errorf("Encode() = %q, %v, want an error and no result", got, err)
+			}
+			if got, err := Create(tt.latitude, tt.longitude, 5); err == nil || got != "" {
+				t.Errorf("Create() = %q, %v, want an error and no result", got, err)
+			}
+		})
+	}
+}
+
 func TestDecodeShortLinkString(t *testing.T) {
 	type args struct {
 		s string

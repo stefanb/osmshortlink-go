@@ -30,10 +30,11 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	if zoom < 0 || zoom > 20 {
 		return "", fmt.Errorf("invalid zoom %d", zoom)
 	}
-	if latitude < -90 || latitude >= 90 {
+	// NaN compares false with everything, so it needs its own check
+	if math.IsNaN(latitude) || latitude < -90 || latitude >= 90 {
 		return "", fmt.Errorf("invalid latitude %v", latitude)
 	}
-	if longitude < -180 || longitude >= 180 {
+	if math.IsNaN(longitude) || longitude < -180 || longitude >= 180 {
 		return "", fmt.Errorf("invalid longitude %v", longitude)
 	}
 	lat := toUint32((latitude + 90) / 180 * (1 << 32))
