@@ -31,11 +31,15 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 		return "", fmt.Errorf("invalid zoom %d", zoom)
 	}
 	// NaN compares false with everything, so it needs its own check
-	if math.IsNaN(latitude) || latitude < -90 || latitude >= 90 {
+	if math.IsNaN(latitude) || latitude < -90 || latitude > 90 {
 		return "", fmt.Errorf("invalid latitude %v", latitude)
 	}
-	if math.IsNaN(longitude) || longitude < -180 || longitude >= 180 {
+	if math.IsNaN(longitude) || longitude < -180 || longitude > 180 {
 		return "", fmt.Errorf("invalid longitude %v", longitude)
+	}
+	// 180 is the same meridian as -180, where the encoding starts
+	if longitude == 180 {
+		longitude = -180
 	}
 	lat := toUint32((latitude + 90) / 180 * (1 << 32))
 	lon := toUint32((longitude + 180) / 360 * (1 << 32))
@@ -52,10 +56,10 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	return str.String(), nil
 }
 
-// toUint32 converts a scaled coordinate to an integer. The largest
-// coordinates below the upper bound round up to exactly 2^32 when scaled,
-// which does not fit: keep them in the last cell instead of wrapping around
-// to the first one.
+// toUint32 converts a scaled coordinate to an integer. Latitude 90, and the
+// largest coordinates below the upper bounds, come out as exactly 2^32 when
+// scaled, which does not fit: keep them in the last cell instead of wrapping
+// around to the first one.
 func toUint32(scaled float64) uint32 {
 	if scaled >= 1<<32 {
 		return math.MaxUint32
