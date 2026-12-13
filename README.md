@@ -62,7 +62,18 @@ $ cosign verify-blob \
 $ sha256sum --check --ignore-missing checksums.txt
 ```
 
-Releases up to v0.0.15 do not have this signature.
+Releases are also [immutable](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), and GitHub attests the files of each one. With the [GitHub CLI](https://cli.github.com/) 2.81 or newer you can check that attestation, and that a downloaded archive is one of the attested files:
+
+```bash
+$ gh release verify --repo stefanb/osmshortlink-go
+$ gh release verify-asset osmshortlink-go_Linux_x86_64.tar.gz --repo stefanb/osmshortlink-go
+```
+
+Both commands check the latest release. For another one, put its tag first, as in `gh release verify-asset v1.2.3 osmshortlink-go_Linux_x86_64.tar.gz`.
+
+The attestation shows that an archive is the one published in the release. The cosign signature shows that the checksums come from the release workflow of this repository.
+
+Releases up to v0.0.15 have neither the signature nor the attestation.
 
 ##### Install using Go
 
