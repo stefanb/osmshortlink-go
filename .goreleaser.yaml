@@ -31,13 +31,54 @@ archives:
       formats: [ 'zip' ]
 checksum:
   name_template: 'checksums.txt'
+# Keyless cosign signature of checksums.txt. That file holds the digest of
+# every archive, so the one signature covers them all. There is no private key:
+# in the release workflow cosign exchanges the job's GitHub OIDC token for a
+# short-lived certificate, which names the workflow as the signer, and records
+# the signature in the public Rekor transparency log. The bundle holds the
+# signature and the certificate and is uploaded to the release like the other
+# files. See "Verify a download" in README.md.
+# A snapshot build outside the workflow needs --skip=sign.
+signs:
+  - cmd: cosign
+    signature: '${artifact}.sigstore.json'
+    args:
+      - sign-blob
+      - '--bundle=${signature}'
+      - '${artifact}'
+      - '--yes'
+    artifacts: checksum
+    # show what cosign prints, which includes the transparency log entry
+    output: true
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 changelog:
   # Take the release notes from GitHub's generator, which groups pull requests
-  # as configured in .github/release.yaml. They are used only for a release
-  # that has no description yet: an existing description is kept.
+  # as configured in .github/release.yaml.
   use: github-native
+release:
+  # Releases in this repository are immutable: once one is published, no file
+  # can be added to it and its tag name cannot be used again. GoReleaser
+  # therefore keeps the release a draft while it uploads the files, and
+  # publishes it last. Never publish a release on the Releases page.
+  #
+  # Preparing a draft there is fine: GoReleaser takes over a draft whose title
+  # is the tag. What the draft says stays on top, and the generated notes and
+  # the footer are added below it.
+  use_existing_draft: true
+  mode: append
+  # Stop before the build, not after it, when the tag already has a published
+  # release. Without this GoReleaser only warns.
+  preflight:
+    fail_on_error: true
+  # A tag with a pre-release suffix, such as v1.0.0-rc.1, is published as a
+  # pre-release and does not become the latest release.
+  prerelease: auto
+  footer: >-
+    **Open Source Insights**:
+    [{{ .Tag }}](https://deps.dev/go/github.com%2Fstefanb%2Fosmshortlink-go/{{ .Tag }})
+    (compare to
+    [{{ .PreviousTag }}](https://deps.dev/go/github.com%2Fstefanb%2Fosmshortlink-go/{{ .PreviousTag }}/compare?v2={{ .Tag }}))
 
 # The lines beneath this are called `modelines`. See `:help modeline`
 # Feel free to remove those if you don't want/use them.
