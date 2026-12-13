@@ -4,7 +4,6 @@ package osmshortlink
 import (
 	"fmt"
 	"math"
-	"strings"
 )
 
 const (
@@ -20,11 +19,13 @@ var intToBase64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 //
 // It accepts the same values as Encode and returns an error for any other.
 func Create(latitude float64, longitude float64, zoom int) (string, error) {
-	s, err := Encode(latitude, longitude, zoom)
+	// the whole link is put together here, so that only the result is allocated
+	var buf [len(BASE_SHORT_OSM_URL) + maxCodeLen + len("?m")]byte
+	link, err := appendCode(append(buf[:0], BASE_SHORT_OSM_URL...), latitude, longitude, zoom)
 	if err != nil {
 		return "", err
 	}
-	return BASE_SHORT_OSM_URL + s + "?m", nil
+	return string(append(link, "?m"...)), nil
 }
 
 // Encode a location and zoom, return a short string representing it.
@@ -37,15 +38,29 @@ func Create(latitude float64, longitude float64, zoom int) (string, error) {
 // the exact position. Latitude 90 is encoded as the northernmost cell, and
 // longitude 180 as -180, which is the same meridian.
 func Encode(latitude float64, longitude float64, zoom int) (string, error) {
+	var buf [maxCodeLen]byte
+	code, err := appendCode(buf[:0], latitude, longitude, zoom)
+	if err != nil {
+		return "", err
+	}
+	return string(code), nil
+}
+
+// maxCodeLen is the length of the longest code: up to 10 digits and 2 dashes.
+const maxCodeLen = 12
+
+// appendCode appends the code for a location and zoom to dst. It is what
+// Encode and Create have in common.
+func appendCode(dst []byte, latitude float64, longitude float64, zoom int) ([]byte, error) {
 	if zoom < 0 || zoom > 20 {
-		return "", fmt.Errorf("invalid zoom %d", zoom)
+		return nil, fmt.Errorf("invalid zoom %d", zoom)
 	}
 	// NaN compares false with everything, so it needs its own check
 	if math.IsNaN(latitude) || latitude < -90 || latitude > 90 {
-		return "", fmt.Errorf("invalid latitude %v", latitude)
+		return nil, fmt.Errorf("invalid latitude %v", latitude)
 	}
 	if math.IsNaN(longitude) || longitude < -180 || longitude > 180 {
-		return "", fmt.Errorf("invalid longitude %v", longitude)
+		return nil, fmt.Errorf("invalid longitude %v", longitude)
 	}
 	// 180 is the same meridian as -180, where the encoding starts
 	if longitude == 180 {
@@ -55,15 +70,16 @@ func Encode(latitude float64, longitude float64, zoom int) (string, error) {
 	lon := toUint32((longitude + 180) / 360 * (1 << 32))
 
 	code := interleaveBits(lon, lat)
-	var str strings.Builder
-	for i := 0; i < int(math.Ceil((float64(zoom+8))/3)); i++ {
-		str.WriteString(string(intToBase64[int((code >> (58 - 6*i) & 0x3f))]))
+	// one digit for every 3 of zoom+8, rounded up
+	digits := (zoom + 8 + 2) / 3
+	for i := 0; i < digits; i++ {
+		dst = append(dst, intToBase64[code>>(58-6*i)&0x3f])
 	}
 	for j := 0; j < (zoom+8)%3; j++ {
-		str.WriteString("-")
+		dst = append(dst, '-')
 	}
 
-	return str.String(), nil
+	return dst, nil
 }
 
 // toUint32 converts a scaled coordinate to an integer. Latitude 90, and the
@@ -77,14 +93,21 @@ func toUint32(scaled float64) uint32 {
 	return uint32(scaled)
 }
 
-// interleaveBits combines two 32-bit integers into a 64-bit integer
+// interleaveBits combines two 32-bit integers into a 64-bit integer: the
+// bits of x go to the odd positions and the bits of y to the even ones.
 func interleaveBits(x uint32, y uint32) uint64 {
-	var c uint64 = 0
-	for b := 31; b >= 0; b-- {
-		c = c<<1 | uint64(x)>>b&1
-		c = c<<1 | uint64(y)>>b&1
-	}
-	return c
+	return spreadBits(x)<<1 | spreadBits(y)
+}
+
+// spreadBits moves bit i of v to bit 2*i, which leaves the odd bits zero.
+func spreadBits(v uint32) uint64 {
+	x := uint64(v)
+	x = (x | x<<16) & 0x0000ffff0000ffff
+	x = (x | x<<8) & 0x00ff00ff00ff00ff
+	x = (x | x<<4) & 0x0f0f0f0f0f0f0f0f
+	x = (x | x<<2) & 0x3333333333333333
+	x = (x | x<<1) & 0x5555555555555555
+	return x
 }
 
 // digitValue maps a character of a code to the 6 bits it stands for, and
