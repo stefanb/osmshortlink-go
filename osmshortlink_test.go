@@ -2,6 +2,7 @@ package osmshortlink
 
 import (
 	"math"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -62,6 +63,31 @@ func Test_interleaveBits(t *testing.T) {
 				t.Errorf("interleaveBits() = %v (%b), want %v (%b)", got, got, tt.want, tt.want)
 			}
 		})
+	}
+}
+
+// Test_compactBits checks that compactBits takes out again each of the two
+// numbers that interleaveBits has combined.
+func Test_compactBits(t *testing.T) {
+	check := func(x, y uint32) {
+		t.Helper()
+		c := interleaveBits(x, y)
+		if got := compactBits(c >> 1); got != uint64(x) {
+			t.Errorf("compactBits(interleaveBits(%#x, %#x) >> 1) = %#x, want %#x", x, y, got, x)
+		}
+		if got := compactBits(c); got != uint64(y) {
+			t.Errorf("compactBits(interleaveBits(%#x, %#x)) = %#x, want %#x", x, y, got, y)
+		}
+	}
+	edges := []uint32{0, 1, 2, 0x55555555, 0xaaaaaaaa, 0x7fffffff, 0x80000000, math.MaxUint32}
+	for _, x := range edges {
+		for _, y := range edges {
+			check(x, y)
+		}
+	}
+	rng := rand.New(rand.NewSource(4))
+	for i := 0; i < 10000; i++ {
+		check(rng.Uint32(), rng.Uint32())
 	}
 }
 
