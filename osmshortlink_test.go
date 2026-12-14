@@ -459,3 +459,35 @@ func TestDecodeEqualsSuffix(t *testing.T) {
 		})
 	}
 }
+
+// TestDecodeAtSign checks that "@" in a code means the same as "~": links
+// made before the alphabet changed have it.
+func TestDecodeAtSign(t *testing.T) {
+	tests := []struct {
+		s    string
+		same string
+	}{
+		{"0Ik3VNr@A-", "0Ik3VNr~A-"},
+		{"@@@@@@@@", "~~~~~~~~"},
+		{"w@A--", "w~A--"},
+		{"@AA", "~AA"},
+		{"Te@HTB@=?m", "Te~HTB~-"},
+		// in a query string it means nothing
+		{"wAA--?@", "wAA--"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.s, func(t *testing.T) {
+			wantLat, wantLon, wantZoom, err := Decode(tt.same)
+			if err != nil {
+				t.Fatalf("Decode(%q) error: %v", tt.same, err)
+			}
+			lat, lon, zoom, err := Decode(tt.s)
+			if err != nil {
+				t.Errorf("Decode(%q) error: %v", tt.s, err)
+			}
+			if lat != wantLat || lon != wantLon || zoom != wantZoom {
+				t.Errorf("Decode(%q) = %v, %v, %v, want %v, %v, %v as for %q", tt.s, lat, lon, zoom, wantLat, wantLon, wantZoom, tt.same)
+			}
+		})
+	}
+}

@@ -96,4 +96,4 @@ Run: `go run ./cmd/osmshortlink/main.go 46.05141 14.50604 17`
 
 Testing: `go test -v -race -cover ./...`
 
-Fuzz testing: `go test -fuzz=. -fuzztime=1m`
+Fuzz testing: `go test -fuzz=Fuzz_CreateDecodeShortLink -fuzztime=1m` (`-fuzz` has to match a single target; the other one is `Fuzz_DecodeMatchesReference`)
