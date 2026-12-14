@@ -96,7 +96,7 @@ func Fuzz_CreateDecodeShortLink(f *testing.F) {
 
 		decLat, decLon, decZoom, decErr := Decode(enc)
 		if encErr != nil && decErr == nil {
-			t.Errorf("missing a deocode error after %v", encErr)
+			t.Errorf("missing a decode error after %v", encErr)
 		}
 
 		if encErr == nil && decErr != nil {
