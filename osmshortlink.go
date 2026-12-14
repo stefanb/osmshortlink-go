@@ -87,6 +87,33 @@ func interleaveBits(x uint32, y uint32) uint64 {
 	return c
 }
 
+// digitValue maps a character of a code to the 6 bits it stands for, and
+// every other byte to -1. Links made before the alphabet changed have "@"
+// where the current ones have "~".
+var digitValue = func() (table [256]int8) {
+	for i := range table {
+		table[i] = -1
+	}
+	for i := 0; i < len(intToBase64); i++ {
+		table[intToBase64[i]] = int8(i)
+	}
+	table['@'] = table['~']
+	return table
+}()
+
+// compactBits collects every second bit of v, starting with the lowest, in
+// the low half of the result. It takes one coordinate back out of what
+// interleaveBits returns.
+func compactBits(v uint64) uint64 {
+	v &= 0x5555555555555555
+	v = (v | v>>1) & 0x3333333333333333
+	v = (v | v>>2) & 0x0f0f0f0f0f0f0f0f
+	v = (v | v>>4) & 0x00ff00ff00ff00ff
+	v = (v | v>>8) & 0x0000ffff0000ffff
+	v = (v | v>>16) & 0x00000000ffffffff
+	return v
+}
+
 // Decode a short string into a location and zoom.
 //
 // The string is the code of a short link, as returned by Encode. A query
@@ -98,44 +125,33 @@ func Decode(s string) (float64, float64, int, error) {
 	}
 	// each digit carries 3 bits of each 32-bit coordinate, so an 11th does not fit
 	const maxDigits = 10
-	orig := s
-	// convert old shortlink format to current one
-	s = strings.ReplaceAll(s, "@", "~")
 	var i int
-	var x int64 = 0
-	var y int64 = 0
-	var z = -8
+	// the digits read so far, 6 bits each
+	var code uint64
 	for i = 0; i < len(s); i++ {
-		var digit = -1
-		var c = s[i]
-		for j := 0; j < len(intToBase64); j++ {
-			if c == intToBase64[j] {
-				digit = j
-				break
-			}
-		}
+		digit := digitValue[s[i]]
 		if digit < 0 {
 			break
 		}
 		if i == maxDigits {
-			return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than %d digits", orig, maxDigits)
+			return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than %d digits", s, maxDigits)
 		}
-		// distribute 6 bits into x and y
-		x <<= 3
-		y <<= 3
-		for j := 2; j >= 0; j-- {
-			x |= ((map[bool]int64{true: 0, false: (1 << j)})[(digit&(1<<(j+j+1))) == 0])
-			y |= ((map[bool]int64{true: 0, false: (1 << j)})[(digit&(1<<(j+j))) == 0])
-
-		}
-		z += 3
+		code = code<<6 | uint64(digit)
 	}
 	if i == 0 {
-		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: no code at the start", orig)
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: no code at the start", s)
 	}
+	// the bits of the longitude and of the latitude alternate in the code,
+	// and those of the longitude come first
+	x := compactBits(code >> 1)
+	y := compactBits(code)
+	z := 3*i - 8
 
-	var lon = float64(x)*math.Pow(float64(2), float64(2-3*i))*90.0 - float64(180)
-	var lat = float64(y)*math.Pow(float64(2), float64(2-3*i))*45.0 - float64(90)
+	// i digits hold 3*i bits of each coordinate. Dividing by that power of
+	// two is exact, and brings x and y into the range from 0 to 4.
+	scale := 4 / float64(uint64(1)<<(3*uint(i)))
+	var lon = float64(x)*scale*90.0 - float64(180)
+	var lat = float64(y)*scale*45.0 - float64(90)
 	// adjust z by the dashes that follow the code; the OSM website accepts
 	// "=" in their place too
 	dashes := 0
@@ -149,14 +165,14 @@ func Decode(s string) (float64, float64, int, error) {
 	case 2:
 		z--
 	default:
-		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than two dashes after the code", orig)
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: more than two dashes after the code", s)
 	}
 	// only a query string may follow
 	if rest := s[i+dashes:]; rest != "" && rest[0] != '?' {
-		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: unexpected %q after the code", orig, rest)
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: unexpected %q after the code", s, rest)
 	}
 	if z < 0 {
-		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: zoom %d is negative", orig, z)
+		return 0, 0, 0, fmt.Errorf("invalid osm short link string %q: zoom %d is negative", s, z)
 	}
 	// return new GeoParsedPoint(lat, lon, z);
 	return lat, lon, z, nil
